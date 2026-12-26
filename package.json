@@ -5,7 +5,8 @@
  "author": "GPSA",
  "main": "main.js",
  "scripts": {
-  "win": "electron-builder --win --publish never"
+  "win": "electron-builder --win --publish never",
+  "test": "node --test tests/*.test.js"
  },
  "dependencies": {
   "@capacitor/android": "^7.0.0",
