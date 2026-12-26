@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm install && npm version $VERSION --no-git-tag-version
+      - run: echo "window.CFG={version:'$VERSION',repo:'$REPO'};" > www/config.js
       - run: npx electron-builder --win --publish never -c.publish.provider=github -c.publish.owner=${REPO%/*} -c.publish.repo=${REPO#*/}
       - uses: actions/upload-artifact@v4
         with: {name: windows, path: "dist/*.exe\ndist/*.blockmap\ndist/latest.yml"}
@@ -32,6 +33,8 @@ jobs:
       - run: |
           sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r build/android/. android/app/src/main/res/
           cd android && chmod +x gradlew && ./gradlew assembleRelease
       - name: Sign APK
         env:
