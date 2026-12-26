@@ -3,7 +3,9 @@ const {autoUpdater}=require('electron-updater');
 let win;
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(()=>{
-  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true});
+  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:!app.isPackaged}});
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',(e,url)=>{if(url.split('?')[0]!==win.webContents.getURL().split('?')[0])e.preventDefault()});
   win.loadFile('www/index.html');
   if(!app.isPackaged)return;
   const check=()=>autoUpdater.checkForUpdates().catch(()=>{});
