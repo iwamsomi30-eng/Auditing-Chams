@@ -7,3 +7,5 @@ android/
 *SIRI*
 
 server/data/
+server/key/
+*.key
