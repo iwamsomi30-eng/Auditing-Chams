@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auditing Champs</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><b class="logo">✔ Auditing<br><i>Champs</i></b>
+<button data-v="dash">Dashboard</button><button data-v="audit" data-s="0">Audit Plan</button><button data-v="audit" data-s="1">Pump Readings</button><button data-v="audit" data-s="2">Tank Measurements</button><button data-v="audit" data-s="3">GIMIS Records</button><button data-v="audit" data-s="4">Fuel Reconciliation</button><button data-v="audit" data-s="5">Evidence &amp; Follow-ups</button><button data-v="audit" data-s="list">Reports</button>
+<button data-a="users" hidden>Users</button><button data-a="log" hidden>Activity log</button><button data-a="me">My account</button><button id="out_">Sign out</button>
+<div class="crest"><img src="img/crest.png" alt="">GPSA<br>Tanzania</div></nav>
+<div class="page"><header class="top"><input id="q" type="search" placeholder="Search fuel stations, audit reports..."><span id="who"></span><span id="clock"></span></header>
+<div id="dash"><div class="banner"><h1>Auditing Champs</h1><p>Smart Audits. Transparent Fuel Management.</p></div>
+<div class="cards" id="cards"></div><div class="grid">
+<article><h2>Fuel Reconciliation Chart</h2><div id="chart"></div></article>
+<article><h2>Top Risk Stations</h2><div id="risk"></div></article>
+<article><h2>Audit Report Summary</h2><div id="sum"></div></article>
+<article><h2>Recent Activities</h2><div id="acts"></div></article>
+<article class="wide"><h2>Evidence Gallery</h2><div id="gal"></div></article></div></div>
+<main id="audit" hidden><article id="side"><h2>Saved audits</h2><div id="list"></div><button class="p" id="new">New audit</button> <button id="exp">Download backup</button><label>Restore backup<input type="file" id="imp" accept=".json"></label></article>
+<div id="form">
+<article><h2>Audit Plan</h2><div class="g" id="plan"></div></article>
+<article><h2>Pump Readings (litres)</h2><div id="pumps"></div><button id="addP">Add pump</button></article>
+<article><h2>Tank Measurements (litres)</h2><div class="g" id="tank"></div></article>
+<article><h2>GIMIS Records (litres)</h2><div class="g" id="gimis"></div></article>
+<article><h2>Fuel Reconciliation</h2><div id="out"></div></article>
+<article><h2>Evidence &amp; Follow-ups</h2><div id="notes"></div><label>Evidence photos<input type="file" id="pic" accept="image/*" multiple></label><div id="pics"></div><div id="hist"></div></article>
+<button class="p" id="save">Save audit</button> <button id="rel" hidden>Release to manager</button> <button id="print">Print / PDF</button> <b id="msg" role="status"></b></div></main>
+<div id="acct" hidden></div>
+<footer>Auditing Champs <span id="ver"></span> | GPSA – Tanzania</footer></div>
+<div id="gate"></div><div id="upd" hidden><span></span> <button class="p">Update now</button></div><script src="config.js"></script><script src="update.js"></script><script src="app.js"></script><script src="dash.js"></script><script src="auth.js"></script></body></html>
