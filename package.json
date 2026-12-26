@@ -1,8 +1,10 @@
 {
  "name": "auditing-champs",
  "version": "1.0.0",
- "description": "Fuel station audit system",
- "author": "GPSA",
+ "description": "Auditing Chams: fuel station audit system",
+ "author": {
+  "name": "John Chambala James"
+ },
  "main": "main.js",
  "scripts": {
   "win": "electron-builder --win --publish never",
@@ -23,7 +25,7 @@
  },
  "build": {
   "appId": "tz.go.gpsa.auditingchamps",
-  "productName": "Auditing Champs",
+  "productName": "Auditing Chams",
   "files": [
    "main.js",
    "preload.js",
@@ -39,7 +41,21 @@
      ]
     }
    ],
-   "artifactName": "AuditingChamps-Setup-${version}.${ext}"
+   "artifactName": "AuditingChams-Setup-${version}.${ext}",
+   "icon": "build/icon.ico"
+  },
+  "copyright": "Copyright © 2026 John Chambala James",
+  "nsis": {
+   "oneClick": false,
+   "perMachine": false,
+   "allowElevation": true,
+   "allowToChangeInstallationDirectory": false,
+   "createDesktopShortcut": "always",
+   "shortcutName": "Auditing Chams",
+   "uninstallDisplayName": "Auditing Chams",
+   "license": "build/license.txt",
+   "installerSidebar": "build/installerSidebar.bmp",
+   "uninstallerSidebar": "build/uninstallerSidebar.bmp"
   }
  }
 }
