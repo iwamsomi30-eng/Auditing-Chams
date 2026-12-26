@@ -32,7 +32,7 @@ async function captured(t){
     }
   }catch{}finally{checking=false}
 }
-const SPLASH_MS=3500,pause=ms=>new Promise(r=>setTimeout(r,ms));
+const SPLASH_MS=3500,LOAD_LIMIT_MS=8000,pause=ms=>new Promise(r=>setTimeout(r,ms));
 const splash=(text,retry)=>win.webContents.executeJavaScript(`document.getElementById('note').textContent=${JSON.stringify(text)};document.getElementById('slow').hidden=${!retry}`).catch(()=>{});
 let attempt=0;
 // The logo stays on screen while GIMIS's sign-in page loads behind it; nothing flashes.
@@ -42,10 +42,15 @@ async function showLogin(){
   view.setVisible(false);
   await win.loadFile('www/wait.html');
   await gimisSession.clearStorageData({origin:'https://gimis.gpsa.go.tz'});
-  const [ok]=await Promise.all([view.webContents.loadURL(LOGIN).then(()=>true,()=>false),pause(SPLASH_MS)]);
-  if(mine!==attempt||token||waiting)return;
-  if(!ok)return splash('GIMIS cannot be reached. Check the internet connection.',true);
+  // A redirect on GIMIS's side reports ERR_ABORTED although the page still opens.
+  const loaded=view.webContents.loadURL(LOGIN).then(()=>true,e=>e?.code==='ERR_ABORTED');
+  // Never hold the sign-in page back for long because one file on it is slow.
+  await Promise.all([Promise.race([loaded,pause(LOAD_LIMIT_MS)]),pause(SPLASH_MS)]);
+  const stale=()=>win.isDestroyed()||mine!==attempt||token||waiting;
+  if(stale())return;
+  const failed=()=>{view.setVisible(false);splash('GIMIS cannot be reached. Check the internet connection.',true)};
   view.setVisible(true);view.webContents.focus();
+  loaded.then(ok=>{if(!ok&&!stale())failed()});
 }
 const local=e=>e.senderFrame.url.startsWith('file:');
 ipcMain.handle('gimis',(e,name,variables)=>{
