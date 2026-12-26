@@ -38,7 +38,7 @@ async function showLogin(){
   await win.loadFile('www/wait.html');
   await gimisSession.clearStorageData({origin:'https://gimis.gpsa.go.tz'});
   view.setVisible(true);view.webContents.focus();
-  await view.webContents.loadURL(LOGIN).catch(()=>{if(!token)dialog.showErrorBox('GIMIS','GIMIS haipatikani. Angalia internet kisha fungua mfumo tena.')});
+  await view.webContents.loadURL(LOGIN).catch(()=>{if(!token)dialog.showErrorBox('GIMIS','GIMIS cannot be reached. Check the internet and reopen the app.')});
 }
 const local=e=>e.senderFrame.url.startsWith('file:');
 ipcMain.handle('gimis',(e,name,variables)=>{
