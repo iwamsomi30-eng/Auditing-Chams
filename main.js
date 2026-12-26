@@ -7,6 +7,10 @@ ipcMain.handle('gimis',async(e,name,variables,token)=>{
   return{status:r.status,body:await r.json().catch(()=>null)};
 });
 const {autoUpdater}=require('electron-updater');
+// Keep using the data folder of earlier versions, so no audit is left behind after the rename.
+const fs=require('fs'),appData=app.getPath('appData');
+const home=['auditing-champs','Auditing Champs'].map(n=>path.join(appData,n)).find(d=>fs.existsSync(path.join(d,'IndexedDB')));
+app.setPath('userData',home||path.join(appData,'auditing-champs'));
 let win;
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(()=>{
@@ -18,7 +22,7 @@ else app.whenReady().then(()=>{
   const check=()=>autoUpdater.checkForUpdates().catch(()=>{});
   autoUpdater.on('error',()=>{});
   autoUpdater.once('update-downloaded',async i=>{
-    const r=await dialog.showMessageBox(win,{type:'info',title:'Update ready',message:`Auditing Champs ${i.version} is ready.`,detail:'Save your work, then restart. Otherwise it installs when you close the app.',buttons:['Restart now','Later'],defaultId:1,cancelId:1});
+    const r=await dialog.showMessageBox(win,{type:'info',title:'Update ready',message:`Auditing Chams ${i.version} is ready.`,detail:'Save your work, then restart. Otherwise it installs when you close the app.',buttons:['Restart now','Later'],defaultId:1,cancelId:1});
     if(r.response===0)autoUpdater.quitAndInstall(true,true);
   });
   check();setInterval(check,3600000);
