@@ -17,7 +17,7 @@ const fit=()=>{const[width,height]=win.getContentSize();view.setBounds({x:0,y:0,
 // The password was accepted: GIMIS's own dashboard is never shown, ours takes its place.
 async function cover(){
   if(token||waiting)return;
-  waiting=true;view.setVisible(false);
+  waiting=true;view.setVisible(false);splash('Connecting to GIMIS…');
   timer=setTimeout(()=>win.webContents.executeJavaScript("document.getElementById('slow').hidden=false").catch(()=>{}),25000);
 }
 const watch=url=>{try{const u=new URL(url);if(u.host==='gimis.gpsa.go.tz'&&APP_PAGE.test(u.pathname))cover()}catch{}};
@@ -32,13 +32,20 @@ async function captured(t){
     }
   }catch{}finally{checking=false}
 }
+const SPLASH_MS=3500,pause=ms=>new Promise(r=>setTimeout(r,ms));
+const splash=(text,retry)=>win.webContents.executeJavaScript(`document.getElementById('note').textContent=${JSON.stringify(text)};document.getElementById('slow').hidden=${!retry}`).catch(()=>{});
+let attempt=0;
+// The logo stays on screen while GIMIS's sign-in page loads behind it; nothing flashes.
 async function showLogin(){
+  const mine=++attempt;
   token=null;waiting=false;clearTimeout(timer);
   view.setVisible(false);
   await win.loadFile('www/wait.html');
   await gimisSession.clearStorageData({origin:'https://gimis.gpsa.go.tz'});
+  const [ok]=await Promise.all([view.webContents.loadURL(LOGIN).then(()=>true,()=>false),pause(SPLASH_MS)]);
+  if(mine!==attempt||token||waiting)return;
+  if(!ok)return splash('GIMIS cannot be reached. Check the internet connection.',true);
   view.setVisible(true);view.webContents.focus();
-  await view.webContents.loadURL(LOGIN).catch(()=>{if(!token)dialog.showErrorBox('GIMIS','GIMIS cannot be reached. Check the internet and reopen the app.')});
 }
 const local=e=>e.senderFrame.url.startsWith('file:');
 ipcMain.handle('gimis',(e,name,variables)=>{
@@ -58,9 +65,10 @@ else app.whenReady().then(()=>{
     if(t)captured(t);
   });
   const safe={session:gimisSession,contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:!app.isPackaged};
-  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true,title:'Auditing Chams',webPreferences:{...safe,preload:path.join(__dirname,'preload.js')}});
+  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true,title:'Auditing Chams',show:false,backgroundColor:'#06235c',webPreferences:{...safe,preload:path.join(__dirname,'preload.js')}});
   view=new WebContentsView({webPreferences:{...safe,backgroundThrottling:false}});
-  win.contentView.addChildView(view);fit();win.on('resize',fit);
+  win.once('ready-to-show',()=>win.show());
+  win.contentView.addChildView(view);view.setVisible(false);fit();win.on('resize',fit);
   for(const w of[win.webContents,view.webContents]){
     w.setWindowOpenHandler(()=>({action:'deny'}));
     w.on('will-navigate',(e,url)=>{if(!url.startsWith('https://gimis.gpsa.go.tz/'))e.preventDefault()});
