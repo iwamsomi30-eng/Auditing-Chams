@@ -24,7 +24,11 @@ jobs:
         with: {node-version: 22}
       - run: npm install && npm version $VERSION --no-git-tag-version
       - run: echo "window.CFG={version:'$VERSION',repo:'$REPO'};" > www/config.js
-      - run: npx electron-builder --win --publish never -c.publish.provider=github -c.publish.owner=${REPO%/*} -c.publish.repo=${REPO#*/}
+      - name: Build setup (signed when a certificate is provided)
+        env: {CERT: "${{ secrets.WIN_CERT }}", CERT_PASS: "${{ secrets.WIN_CERT_PASSWORD }}"}
+        run: |
+          if [ -n "$CERT" ]; then export CSC_LINK="$CERT" CSC_KEY_PASSWORD="$CERT_PASS"; fi
+          npx electron-builder --win --publish never -c.publish.provider=github -c.publish.owner=${REPO%/*} -c.publish.repo=${REPO#*/}
       - uses: actions/upload-artifact@v4
         with: {name: windows, path: "dist/*.exe\ndist/*.blockmap\ndist/latest.yml"}
   android:
@@ -44,6 +48,7 @@ jobs:
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
           sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          find android/app/src/main/res -name splash.png -delete
           cp -r build/android/. android/app/src/main/res/
           cd android && chmod +x gradlew && ./gradlew assembleRelease
       - name: Sign APK
@@ -54,14 +59,14 @@ jobs:
           echo "$KEY" | base64 -d > key.jks
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $T/zipalign -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          $T/apksigner sign --ks key.jks --ks-key-alias champs --ks-pass env:PASS --out AuditingChamps-$VERSION.apk aligned.apk
+          $T/apksigner sign --ks key.jks --ks-key-alias champs --ks-pass env:PASS --out AuditingChams-$VERSION.apk aligned.apk
       - uses: actions/upload-artifact@v4
-        with: {name: android, path: "AuditingChamps-*.apk"}
+        with: {name: android, path: "AuditingChams-*.apk"}
   release:
     needs: [windows, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: {path: out, merge-multiple: true}
-      - run: gh release create v$VERSION out/* -R "$REPO" --title "Auditing Champs $VERSION" --notes "Update $VERSION" --latest
+      - run: gh release create v$VERSION out/* -R "$REPO" --title "Auditing Chams $VERSION" --notes "Update $VERSION" --latest
         env: {GH_TOKEN: "${{ github.token }}"}
