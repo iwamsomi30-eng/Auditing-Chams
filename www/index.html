@@ -1,0 +1,17 @@
+<!doctype html><html lang="sw"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auditing Chams</title><link rel="stylesheet" href="style.css"></head><body>
+<header><img src="img/logo.png" alt=""><div><h1>Auditing Chams</h1><span id="who">Inasubiri login ya GIMIS…</span></div><button id="out">Toka (GIMIS)</button></header>
+<main>
+<p id="msg" role="status"></p>
+<button id="login" class="p" hidden>Ingia kwa GIMIS</button>
+<section id="pick" hidden><h2>1. Chagua unachokagua</h2>
+<div class="row"><button data-t="fuel">Mafuta</button><button data-t="goods">Bidhaa</button></div>
+<div id="items"></div>
+<div class="row"><label>Kuanzia<input type="date" id="from"></label><label>Hadi<input type="date" id="to"></label></div>
+<button id="fetch" class="p">Vuta rekodi za GIMIS</button></section>
+<section id="work" hidden><h2>2. Ingiza rekodi zako, ulinganishe</h2><div id="cards"></div>
+<label>Maoni ya mkaguzi<textarea id="remarks" rows="3"></textarea></label>
+<div class="row"><button id="save" class="p">Hifadhi ukaguzi</button><button id="print">Chapisha / PDF</button></div></section>
+<section id="hist" hidden><h2>Kaguzi zilizohifadhiwa</h2><div id="saved"></div></section>
+</main>
+<div id="upd" hidden><span></span> <button class="p">Update now</button></div>
+<script src="config.js"></script><script src="update.js"></script><script src="gimis-rules.js"></script><script src="app.js"></script></body></html>
