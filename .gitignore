@@ -5,3 +5,5 @@ android/
 *.p12
 *SECRET*
 *SIRI*
+
+server/data/
