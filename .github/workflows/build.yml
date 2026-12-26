@@ -7,7 +7,15 @@ env:
   REPO: ${{ github.repository }}
 permissions: {contents: write}
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test tests/*.test.js
   windows:
+    needs: test
     runs-on: windows-latest
     defaults: {run: {shell: bash}}
     steps:
@@ -20,6 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: windows, path: "dist/*.exe\ndist/*.blockmap\ndist/latest.yml"}
   android:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
