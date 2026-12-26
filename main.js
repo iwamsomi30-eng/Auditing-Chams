@@ -1,9 +1,16 @@
-const {app,BrowserWindow,dialog}=require('electron');
+const {app,BrowserWindow,dialog,ipcMain,net}=require('electron');
+const path=require('path'),gimis=require('./www/gimis-rules.js');
+// Only the fixed read-only queries can be sent; the page chooses a name, never the query text.
+ipcMain.handle('gimis',async(e,name,variables,token)=>{
+  if(!e.senderFrame.url.startsWith('file:')||!Object.hasOwn(gimis.QUERIES,name))throw new Error('Not allowed.');
+  const r=await net.fetch(gimis.ENDPOINT,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({query:gimis.QUERIES[name],variables}),signal:AbortSignal.timeout(60000)});
+  return{status:r.status,body:await r.json().catch(()=>null)};
+});
 const {autoUpdater}=require('electron-updater');
 let win;
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(()=>{
-  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:!app.isPackaged}});
+  win=new BrowserWindow({width:1366,height:800,minWidth:360,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:!app.isPackaged}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e,url)=>{if(url.split('?')[0]!==win.webContents.getURL().split('?')[0])e.preventDefault()});
   win.loadFile('www/index.html');
