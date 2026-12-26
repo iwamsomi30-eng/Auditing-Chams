@@ -25,6 +25,7 @@
   "productName": "Auditing Champs",
   "files": [
    "main.js",
+   "preload.js",
    "www/**"
   ],
   "win": {
