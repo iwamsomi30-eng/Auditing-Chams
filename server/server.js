@@ -1,0 +1,81 @@
+// Shared database for Auditing Champs. No packages needed: Node 22.13 or newer.
+const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path'),{DatabaseSync}=require('node:sqlite');
+const dir=process.env.DATA_DIR||path.join(__dirname,'data');fs.mkdirSync(dir,{recursive:true});
+const db=new DatabaseSync(path.join(dir,'champs.db'));
+db.exec(`PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(u TEXT PRIMARY KEY,data TEXT);
+CREATE TABLE IF NOT EXISTS sessions(t TEXT PRIMARY KEY,u TEXT,exp INTEGER);
+CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,rev INTEGER,data TEXT);
+CREATE TABLE IF NOT EXISTS log(at TEXT,u TEXT,event TEXT,data TEXT);`);
+const q=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a),all=s=>db.prepare(s).all();
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+const scrypt=(p,s)=>crypto.scryptSync(p,s,32).toString('hex');
+const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function totp(secret,step){const bits=[...secret].map(c=>B32.indexOf(c).toString(2).padStart(5,'0')).join('');
+ const msg=Buffer.alloc(8);msg.writeUInt32BE(step,4);const h=crypto.createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)))).update(msg).digest();
+ return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1e6).padStart(6,'0')}
+const getU=u=>{const r=q('SELECT data FROM users WHERE u=?',u);return r&&JSON.parse(r.data)};
+const putU=x=>run('INSERT OR REPLACE INTO users VALUES(?,?)',x.u,JSON.stringify(x));
+const active=x=>x&&!x.off&&!(x.role==='external'&&!(new Date(x.until+'T23:59:59')>=new Date()));
+const norm=s=>String(s||'').trim().toLowerCase();
+const assigned=(x,a)=>x.stations.some(s=>norm(s)===norm(a.kituo));
+const canSee=(x,a)=>x.role==='lead'||(x.role!=='admin'&&(x.role==='manager'?assigned(x,a)&&!!a.released:a.owner===x.u||assigned(x,a)));
+const audit=(u,event,data='')=>run('INSERT INTO log VALUES(?,?,?,?)',new Date().toISOString(),u,event,data);
+class Fail extends Error{constructor(code,msg){super(msg);this.code=code}}
+
+// The server decides what each role may change; the app is not trusted.
+function merge(x,old,a){
+ if(x.role==='admin')throw new Fail(403,'Your role cannot save audits.');
+ if(old&&!canSee(x,old))throw new Fail(403,'Not permitted for this audit.');
+ const log=[...new Set([...(old?.log||[]),...(Array.isArray(a.log)?a.log:[])])];
+ if(x.role==='manager'){if(!old)throw new Fail(403,'Managers cannot create audits.');return{...old,majibu:a.majibu,pics:a.pics,log}}
+ if(x.role!=='lead'&&!(assigned(x,a)&&(!old||assigned(x,old))))throw new Fail(403,'You are not assigned to this station.');
+ const n={...a,log,owner:old?old.owner:x.role==='lead'?a.owner||x.u:x.u};
+ if(x.role!=='lead'){n.kij=old?old.kij:'0';n.nye=old?old.nye:'100';n.released=old?.released}
+ return n}
+
+function login({u,p,code}){u=norm(u);const x=getU(u),bad=new Fail(401,'Wrong username, password or code.');
+ if(!x){scrypt(String(p),'x');throw bad}
+ if(x.lockUntil>Date.now())throw new Fail(429,'Too many attempts. Try again in 15 minutes.');
+ const now=Math.floor(Date.now()/3e4),step=[now-1,now,now+1].find(s=>s>(x.step||0)&&totp(x.totp,s)===code);
+ if(scrypt(String(p),x.salt)!==x.hash||!step){x.fails=(x.fails||0)+1;if(x.fails>=5){x.fails=0;x.lockUntil=Date.now()+9e5}putU(x);audit(u,'Failed sign-in');throw bad}
+ if(!active(x))throw new Fail(403,'This account is not active.');
+ Object.assign(x,{fails:0,step});putU(x);const t=crypto.randomBytes(32).toString('hex');
+ run('DELETE FROM sessions WHERE exp<?',Date.now());run('INSERT INTO sessions VALUES(?,?,?)',sha(t),u,Date.now()+30*864e5);audit(u,'Signed in');return{token:t}}
+
+function route(method,url,token,body){
+ if(method==='POST'&&url==='/login')return login(body);
+ const s=q('SELECT u FROM sessions WHERE t=? AND exp>?',sha(token),Date.now()),x=s&&getU(s.u);
+ if(!active(x))throw new Fail(401,'Sign in to the server again.');
+ if(method==='GET'&&url==='/index')return{user:{u:x.u,role:x.role,stations:x.stations,until:x.until},
+  records:all('SELECT rev,data FROM records').map(r=>({rev:r.rev,a:JSON.parse(r.data)})).filter(r=>canSee(x,r.a)).map(r=>({id:r.a.id,rev:r.rev}))};
+ const id=decodeURIComponent(url.split('/')[2]||''),r=id&&q('SELECT rev,data FROM records WHERE id=?',id),old=r&&JSON.parse(r.data);
+ if(url.startsWith('/record/')&&method==='GET'){if(!r||!canSee(x,old))throw new Fail(404,'Not found.');return{rev:r.rev,record:old}}
+ if(url.startsWith('/record/')&&method==='PUT'){const a=body.record;
+  if(!a||a.id!==id||typeof a.kituo!=='string'||!a.kituo.trim())throw new Fail(400,'Invalid audit.');
+  if(r&&r.rev!==body.baseRev){if(!canSee(x,old))throw new Fail(403,'Not permitted for this audit.');return{conflict:true,rev:r.rev,record:old}}
+  const n=merge(x,old,a),rev=(r?.rev||0)+1;delete n.dirty;delete n.conflict;delete n.rev;delete n.edit;delete n.syncError;
+  run('INSERT OR REPLACE INTO records VALUES(?,?,?)',id,rev,JSON.stringify(n));audit(x.u,`Saved audit ${id} rev ${rev}`,JSON.stringify(n));return{rev,record:n}}
+ throw new Fail(404,'Unknown address.')}
+
+function serve(port){return http.createServer((req,res)=>{
+ const send=(c,o)=>{res.writeHead(c,{'content-type':'application/json','access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,PUT'});res.end(JSON.stringify(o))};
+ if(req.method==='OPTIONS')return send(204,{});
+ const chunks=[];let size=0;req.on('data',c=>{size+=c.length;if(size>2e7)req.destroy();else chunks.push(c)});
+ req.on('end',()=>{try{send(200,route(req.method,req.url,(req.headers.authorization||'').slice(7),size?JSON.parse(Buffer.concat(chunks)):{}))}
+  catch(e){if(!e.code||typeof e.code!=='number')console.error(e);send(typeof e.code==='number'?e.code:400,{error:typeof e.code==='number'?e.message:'Bad request.'})}})}).listen(port)}
+
+// Account commands
+function cli([cmd,u,role,stations='',until='']){u=norm(u);
+ if(cmd==='list')return console.table(all('SELECT data FROM users').map(r=>{const x=JSON.parse(r.data);return{user:x.u,role:x.role,stations:x.stations.join(', '),until:x.until,off:!!x.off}}));
+ let x=getU(u);
+ if(cmd==='disable'||cmd==='enable'){if(!x)return console.log('No such user.');x.off=cmd==='disable';putU(x);run('DELETE FROM sessions WHERE u=?',u);audit('console',cmd+' '+u);return console.log('Done.')}
+ if(cmd!=='user'||!u||!['inspector','external','lead','manager','admin'].includes(role)||(role==='external'&&!/^\d{4}-\d\d-\d\d$/.test(until)))
+  return console.log('node server.js user NAME inspector|external|lead|manager|admin "Station A,Station B" [YYYY-MM-DD]\nnode server.js disable|enable NAME\nnode server.js list');
+ // Creates the user, or updates role and stations. A new password and key are issued only for new users or with RESET=1.
+ const fresh=!x||process.env.RESET;x={...x,u,role,until,stations:stations.split(',').map(s=>s.trim()).filter(Boolean)};
+ if(fresh){const p=crypto.randomBytes(9).toString('base64url'),salt=crypto.randomBytes(16).toString('hex');
+  Object.assign(x,{salt,hash:scrypt(p,salt),totp:[...crypto.randomBytes(32)].map(b=>B32[b%32]).join(''),step:0,fails:0,lockUntil:0});
+  run('DELETE FROM sessions WHERE u=?',u);console.log(`Server password: ${p}\nAuthenticator setup key: ${x.totp}\nShown once. Give them to ${u} privately.`)}
+ putU(x);audit('console',`user ${u} ${role}`);console.log('Saved.')}
+if(require.main===module){const a=process.argv.slice(2);if(a.length)cli(a);else{const port=process.env.PORT||8787;serve(port);console.log('Auditing Champs server on port '+port)}}
